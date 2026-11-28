@@ -178,7 +178,7 @@ async def test_color_service_writes_one_override_and_reads_it_back(
     devices = SimpleNamespace(
         async_read_device=AsyncMock(side_effect=[device, verified_device]),
         async_write_device=AsyncMock(
-            return_value={"meta": {"rc": "ok"}, "data": [device]}
+            return_value={"meta": {"rc": "ok"}, "data": [verified_device]}
         ),
     )
     settings = SimpleNamespace(
@@ -186,6 +186,10 @@ async def test_color_service_writes_one_override_and_reads_it_back(
         async_write_overrides=AsyncMock(return_value=after),
     )
     service = EtherlightingColorService(auth, controller, devices, settings)
+    # The verified path must succeed directly, not via failure recovery.
+    service._classify_after_failure = AsyncMock(  # type: ignore[method-assign]
+        side_effect=AssertionError("unexpected failure classification")
+    )
 
     result = await service.async_set_color(
         "site_001", "device_001", "speed", "FE", "FEC105"

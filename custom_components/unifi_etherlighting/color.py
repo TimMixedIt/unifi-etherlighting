@@ -341,7 +341,7 @@ class EtherlightingColorService:
             validate_unifi_write_response(
                 device_response,
                 expected_json_path=("data", "0", "ether_lighting"),
-                expected_value=witness["ether_lighting"],
+                expected_value=refresh_payload["ether_lighting"],
             )
             verified_settings = await self._settings.async_read_settings(site_id)
             verified_device = await self._devices.async_read_device(
