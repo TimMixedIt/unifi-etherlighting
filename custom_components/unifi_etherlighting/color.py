@@ -32,6 +32,7 @@ from .brightness import (
     build_etherlighting_refresh_payload,
 )
 from .compatibility import (
+    ETHER_LIGHTING_DEFAULT_LED_MODE,
     STABLE_DEVICE_FIELDS,
     UI_DEFAULTED_TOP_LEVEL_FIELDS,
     top_level_write_fields,
@@ -147,7 +148,13 @@ def _replace_override(
 def _device_preserved(before: object, after: object) -> bool:
     if not isinstance(before, dict) or not isinstance(after, dict):
         return False
-    if before.get("ether_lighting") != after.get("ether_lighting"):
+    before_ether = before.get("ether_lighting")
+    after_ether = after.get("ether_lighting")
+    if not isinstance(before_ether, dict) or not isinstance(after_ether, dict):
+        return False
+    if "led_mode" not in before_ether and "led_mode" in after_ether:
+        before_ether = {**before_ether, "led_mode": ETHER_LIGHTING_DEFAULT_LED_MODE}
+    if before_ether != after_ether:
         return False
     if before.get("config_network") != after.get("config_network"):
         return False

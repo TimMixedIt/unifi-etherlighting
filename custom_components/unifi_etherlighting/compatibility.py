@@ -21,7 +21,8 @@ CONFIG_NETWORK_WRITE_FIELDS = (
     "dnssuffix",
     "bonding_enabled",
 )
-ETHER_LIGHTING_WRITE_FIELDS = ("mode", "brightness", "behavior", "led_mode")
+ETHER_LIGHTING_WRITE_FIELDS = ("mode", "brightness", "behavior")
+ETHER_LIGHTING_DEFAULT_LED_MODE = "etherlighting"
 LCM_WRITE_FIELDS = (
     "lcm_brightness",
     "lcm_brightness_override",
@@ -255,7 +256,11 @@ def device_contract_mismatches(device: object) -> tuple[str, ...]:
 
     ether_lighting = device.get("ether_lighting")
     if isinstance(ether_lighting, Mapping):
-        if ether_lighting.get("led_mode") != "etherlighting":
+        # Network 11.1.58 defaults an omitted led_mode before submitting.
+        if (
+            ether_lighting.get("led_mode", ETHER_LIGHTING_DEFAULT_LED_MODE)
+            != ETHER_LIGHTING_DEFAULT_LED_MODE
+        ):
             found["ether_lighting.led_mode"] = None
         for field in ETHER_LIGHTING_WRITE_FIELDS:
             if field not in ether_lighting:

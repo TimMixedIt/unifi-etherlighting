@@ -144,8 +144,19 @@ def test_color_equivalence_is_bounded_to_one_channel_step() -> None:
     assert not _colors_equivalent("invalid", "FFC105")
 
 
-@pytest.mark.parametrize("dhcp,lcd", [(False, True), (True, True), (False, False), (True, False)])
-async def test_color_service_writes_one_override_and_reads_it_back(dhcp, lcd) -> None:
+@pytest.mark.parametrize(
+    "dhcp,lcd,led_mode_omitted",
+    [
+        (False, True, False),
+        (True, True, False),
+        (False, False, False),
+        (True, False, False),
+        (False, True, True),
+    ],
+)
+async def test_color_service_writes_one_override_and_reads_it_back(
+    dhcp, lcd, led_mode_omitted
+) -> None:
     before = parse_etherlighting_settings_response(
         fixture("etherlighting_settings_read.json")
     )
@@ -161,8 +172,11 @@ async def test_color_service_writes_one_override_and_reads_it_back(dhcp, lcd) ->
         for field in tuple(device):
             if field.startswith("lcm_"):
                 device.pop(field)
+    verified_device = deepcopy(device)
+    if led_mode_omitted:
+        device["ether_lighting"].pop("led_mode")
     devices = SimpleNamespace(
-        async_read_device=AsyncMock(return_value=device),
+        async_read_device=AsyncMock(side_effect=[device, verified_device]),
         async_write_device=AsyncMock(
             return_value={"meta": {"rc": "ok"}, "data": [device]}
         ),
@@ -190,7 +204,7 @@ async def test_color_service_writes_one_override_and_reads_it_back(dhcp, lcd) ->
     devices.async_write_device.assert_awaited_once()
     assert (
         devices.async_write_device.await_args.args[2]["ether_lighting"]
-        == device["ether_lighting"]
+        == verified_device["ether_lighting"]
     )
     settings.async_read_settings.assert_awaited()
 
@@ -266,7 +280,7 @@ async def test_color_service_blocks_read_only_witness_before_settings_write() ->
         async_read_network_application_version=AsyncMock(return_value="11.0.81")
     )
     device = fixture("device_read_brightness_30.json")
-    device["ether_lighting"].pop("led_mode")
+    device["ether_lighting"]["led_mode"] = "off"
     devices = SimpleNamespace(
         async_read_device=AsyncMock(return_value=device),
         async_write_device=AsyncMock(),

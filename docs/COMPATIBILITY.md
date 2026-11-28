@@ -10,12 +10,17 @@ The production gate is `unifi_os_network_v10`.
 | Network version | 10.5.62 or newer (no upper bound) |
 | Device identity | `type=usw`, non-empty Device ID, model and firmware |
 | Etherlighting reads | valid `brightness`, `behavior`, and `mode` |
-| Device write source | valid read schema, `led_mode`, required companion fields and a recognized static/DHCP network shape |
+| Device write source | valid read schema, a supported explicit or omitted `led_mode`, required companion fields and a recognized static/DHCP network shape |
 | Colors | complete validated settings schema plus compatible witness Device |
 
 The Network version is parsed, not compared as an opaque string. Patch, minor and major updates are accepted only after the live response and
 Device contract pass. Model and firmware values are reported for diagnostics,
 but are not used as brittle equality gates.
+
+UniFi Network 11.1.58 initializes an omitted `ether_lighting.led_mode` to
+`etherlighting` and includes that value in its Device write. The integration
+uses the same default on writes when the field is absent. An explicit
+`led_mode` other than `etherlighting` still blocks writes.
 
 Complete network and LCD companion groups follow the established
 presence-based contract: every original field must be present, and the values
