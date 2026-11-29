@@ -73,6 +73,14 @@ reconfigure and reauth honor the TLS verification option, and the central
 write gate also stops color writes. Control error messages are unified;
 entities, unique IDs and the write contract are unchanged.
 
+0.5.13 restores writes on UniFi Network 11.1.58 when the Device response omits
+`ether_lighting.led_mode`. Like the UniFi Network form, the integration treats
+the missing field as `etherlighting` and sends it with the write; an explicit
+other mode such as `standard` still blocks writes. Color refreshes now verify
+the controller response against the values actually sent. The omitted-field
+case is covered by synthetic tests and the UniFi frontend source, not yet by a
+live test on an affected switch.
+
 ## Write safety
 
 Before every Device write the integration:
@@ -150,6 +158,7 @@ Live validation currently covers:
 |---|---:|---|---|---|
 | UniFi OS | 10.5.62 | `usw` | USWED72 | 7.4.1.16850 |
 | UniFi OS | 10.5.66 | `usw` | USWED72 | 7.4.1.16850 |
+| UniFi OS | 11.1.58 | `usw` | USWED72 | 7.6.11.17272 |
 
 The table records environments that received a reversible live test. It is not
 an exact allowlist. Other Network releases and Etherlighting switches are
