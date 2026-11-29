@@ -42,7 +42,7 @@ CONNECTION = {
 }
 DEVICE = json.loads((FIXTURES / "device_read_brightness_30.json").read_text())
 READ_ONLY_DEVICE = deepcopy(DEVICE)
-READ_ONLY_DEVICE["ether_lighting"].pop("led_mode")
+READ_ONLY_DEVICE["ether_lighting"]["led_mode"] = "off"
 
 
 async def _start_validated_flow(hass):

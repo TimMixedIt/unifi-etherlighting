@@ -233,7 +233,7 @@ async def test_coordinator_keeps_v11_read_only_switch_observable(hass) -> None:
         options={},
     )
     devices = FakeDevices()
-    devices.device["ether_lighting"].pop("led_mode")
+    devices.device["ether_lighting"]["led_mode"] = "off"
     coordinator = EtherlightingDataUpdateCoordinator(
         hass,
         entry,

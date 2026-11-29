@@ -436,7 +436,7 @@ def test_incomplete_device_write_contract_blocks_noop_and_write(
     """A readable v11 Device must never be treated as a verified write."""
     monkeypatch.setattr(brightness_module, "WRITE_CAPABILITY_ENABLED", True)
     read_only = complete_write_source(30)
-    read_only["ether_lighting"].pop("led_mode")
+    read_only["ether_lighting"]["led_mode"] = "off"
     devices = FakeDevices([read_only])
     service = DeviceControlService(
         FakeAuth(),
@@ -449,6 +449,46 @@ def test_incomplete_device_write_contract_blocks_noop_and_write(
 
     assert devices.writes == []
     assert service.last_verified_write is None
+
+
+@pytest.mark.parametrize(
+    "readback_led_mode,expected",
+    [
+        (None, WriteOutcome.APPLIED),
+        ("etherlighting", WriteOutcome.APPLIED),
+        ("off", WriteOutcome.INDETERMINATE),
+    ],
+)
+async def test_missing_led_mode_uses_network_ui_default(
+    readback_led_mode, expected
+) -> None:
+    before = device()
+    before["version"] = "7.6.11.17272"
+    before["ether_lighting"].pop("led_mode")
+    after = deepcopy(before)
+    after["ether_lighting"]["brightness"] = 31
+    if readback_led_mode is not None:
+        after["ether_lighting"]["led_mode"] = readback_led_mode
+    devices = FakeDevices([before, after, after])
+    service = DeviceControlService(
+        FakeAuth(),
+        FakeController("11.1.58"),
+        devices,  # type: ignore[arg-type]
+    )
+
+    assert device_contract_mismatches(before) == ()
+    result = await service.async_set_brightness("site_001", "device_001", 31)
+
+    assert result.outcome is expected
+    assert service.is_write_blocked("device_001") == (
+        expected is WriteOutcome.INDETERMINATE
+    )
+    assert len(devices.writes) == 1
+    assert devices.writes[0]["ether_lighting"] == {
+        **before["ether_lighting"],
+        "brightness": 31,
+        "led_mode": "etherlighting",
+    }
 
 
 def test_patch_update_uses_same_verified_write_contract(monkeypatch) -> None:

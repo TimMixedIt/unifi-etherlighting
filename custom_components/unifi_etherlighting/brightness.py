@@ -32,6 +32,7 @@ from .api.models import (
 )
 from .compatibility import (
     BEHAVIOR_VALUES,
+    ETHER_LIGHTING_DEFAULT_LED_MODE,
     ETHER_LIGHTING_WRITE_FIELDS,
     LCM_WRITE_FIELDS,
     MODE_VALUES,
@@ -112,8 +113,9 @@ def build_etherlighting_write_payload(
     )
     for observed_field in _CONTROL_FIELDS:
         _etherlighting_value(current_device, observed_field)
-    if projected_ether["led_mode"] != "etherlighting":
-        raise VerificationError("Current Device led_mode is not confirmed")
+    projected_ether["led_mode"] = ether_lighting.get(
+        "led_mode", ETHER_LIGHTING_DEFAULT_LED_MODE
+    )
     projected_ether[field] = value
 
     payload = _project_required_fields(
@@ -202,6 +204,11 @@ def _configuration_preserved(
     before_ether = before.get("ether_lighting")
     after_ether = after.get("ether_lighting")
     if not isinstance(before_ether, Mapping) or not isinstance(after_ether, Mapping):
+        return False
+    if (
+        after_ether.get("led_mode", ETHER_LIGHTING_DEFAULT_LED_MODE)
+        != ETHER_LIGHTING_DEFAULT_LED_MODE
+    ):
         return False
     for key, value in before_ether.items():
         if key != changed_field and after_ether.get(key) != value:

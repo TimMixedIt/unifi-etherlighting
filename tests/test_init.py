@@ -178,7 +178,7 @@ async def test_v11_read_only_switch_exposes_state_without_write_paths(hass) -> N
     device = json.loads(
         (Path(__file__).parent / "fixtures/device_read_brightness_30.json").read_text()
     )
-    device["ether_lighting"].pop("led_mode")
+    device["ether_lighting"]["led_mode"] = "off"
 
     with (
         patch(
