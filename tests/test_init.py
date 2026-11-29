@@ -8,9 +8,10 @@ from homeassistant.const import STATE_UNAVAILABLE
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.setup import async_setup_component
 
 from custom_components.unifi_etherlighting.const import DOMAIN
-from custom_components.unifi_etherlighting import _remove_stale_controls
+from custom_components.unifi_etherlighting import _remove_stale_controls, async_setup
 from custom_components.unifi_etherlighting.api.errors import (
     UniFiPermissionError,
     UniFiSchemaError,
@@ -23,6 +24,20 @@ from custom_components.unifi_etherlighting.api.adapters.unifi_os_etherlighting i
     NetworkLabel,
     parse_etherlighting_settings_response,
 )
+
+
+async def test_dashboard_resources_are_served(hass, hass_client) -> None:
+    """Serve both bundled modules through Home Assistant's HTTP component."""
+    assert await async_setup_component(hass, "http", {})
+    assert await async_setup(hass, {})
+    client = await hass_client()
+    for file, expected in (
+        ("switch-card.js", "customElements.define"),
+        ("faceplate.js", "function faceplate"),
+    ):
+        response = await client.get(f"/{DOMAIN}/frontend/{file}")
+        assert response.status == 200
+        assert expected in await response.text()
 
 
 async def test_registry_reconciliation_preserves_current_controls_and_other_entries(hass):

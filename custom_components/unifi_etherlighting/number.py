@@ -24,6 +24,7 @@ from .entity import (
     async_finish_verified_write,
     configured_device_ids,
 )
+from .port_display import SPEED_LABELS
 
 
 async def async_setup_entry(
@@ -38,6 +39,7 @@ async def async_setup_entry(
 
 class EtherlightingBrightnessNumber(EtherlightingDeviceControl, NumberEntity):
     _attr_translation_key = "etherlighting_brightness"
+    _unrecorded_attributes = frozenset({"etherlighting_display"})
     _attr_native_min_value = BRIGHTNESS_MINIMUM
     _attr_native_max_value = BRIGHTNESS_MAXIMUM
     _attr_native_step = BRIGHTNESS_STEP
@@ -62,20 +64,54 @@ class EtherlightingBrightnessNumber(EtherlightingDeviceControl, NumberEntity):
     @property
     def extra_state_attributes(self) -> dict[str, object]:
         device = self._device
-        return {
+        attributes = {
             "brightness_read_supported": bool(
                 device and device.brightness_read_supported
             ),
             "brightness_write_supported": (
                 device.brightness_write_supported.value if device else "unsupported"
             ),
-            "brightness_write_ready": bool(
-                device and device.brightness_write_ready
-            ),
+            "brightness_write_ready": bool(device and device.brightness_write_ready),
             "write_capability": WRITE_CAPABILITY_STATE,
             "write_block_reason": ACTIVE_WRITE_BLOCK_REASON,
             "missing_confirmed_fields": list(MISSING_CONFIRMED_WRITE_FIELDS),
         }
+        if device is not None:
+            mode = device.mode if device.mode_read_supported else None
+            colors = (
+                {
+                    color.key: color
+                    for color in self.coordinator.data.colors
+                    if color.category == mode
+                }
+                if device.ports
+                else {}
+            )
+            ports = []
+            for port in device.ports:
+                key = (
+                    port.network_key
+                    if mode == "network"
+                    else SPEED_LABELS.get(port.speed)
+                )
+                color = colors.get(key)
+                ports.append(
+                    {
+                        "number": port.number,
+                        "up": port.up,
+                        "speed": port.speed,
+                        "network": color.name if color and mode == "network" else None,
+                        "color": color.raw_color_hex if color else None,
+                    }
+                )
+            attributes["etherlighting_display"] = {
+                "model": device.model,
+                "enabled": device.etherlighting_enabled,
+                "behavior": device.behavior if device.behavior_read_supported else None,
+                "mode": mode,
+                "ports": ports,
+            }
+        return attributes
 
     async def async_set_native_value(self, value: float) -> None:
         device = self._device

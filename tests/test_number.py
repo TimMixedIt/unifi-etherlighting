@@ -12,11 +12,15 @@ from custom_components.unifi_etherlighting import entity as entity_module
 from custom_components.unifi_etherlighting.api.models import CapabilityState
 from custom_components.unifi_etherlighting.brightness import WriteOutcome
 from custom_components.unifi_etherlighting.const import CONF_SITE, DOMAIN
-from custom_components.unifi_etherlighting.coordinator import DiagnosticDevice
+from custom_components.unifi_etherlighting.coordinator import (
+    DiagnosticColor,
+    DiagnosticDevice,
+)
 from custom_components.unifi_etherlighting.number import (
     EtherlightingBrightnessNumber,
     async_setup_entry,
 )
+from custom_components.unifi_etherlighting.port_display import display_ports
 
 
 def test_number_uses_confirmed_ui_constraints() -> None:
@@ -69,6 +73,91 @@ def test_number_keeps_read_value_and_exposes_write_readiness() -> None:
         "write_capability": "ready",
         "write_block_reason": None,
         "missing_confirmed_fields": [],
+        "etherlighting_display": {
+            "model": "USWED72",
+            "enabled": False,
+            "behavior": "steady",
+            "mode": "network",
+            "ports": [],
+        },
+    }
+
+
+@pytest.mark.parametrize(
+    ("mode", "expected_color", "expected_network"),
+    [
+        ("network", "754CFF", "Studio"),
+        ("speed", "E8D86D", None),
+    ],
+)
+def test_number_projects_only_bounded_port_data(mode, expected_color, expected_network):
+    entity = _ready_number()
+    source = {
+        "state": 1,
+        "port_table": [
+            {
+                "port_idx": 1,
+                "up": True,
+                "speed": 2500,
+                "native_networkconf_id": "private_id",
+                "mac": "do-not-export",
+            },
+            {
+                "port_idx": 2,
+                "up": False,
+                "speed": 2500,
+                "native_networkconf_id": "private_id",
+            },
+            {"port_idx": 3, "up": True},
+            {"port_idx": 3, "up": False},
+            {"port_idx": 4, "up": "true"},
+            {"port_idx": True, "up": True},
+        ],
+    }
+    ports = display_ports(source)
+    assert display_ports({**source, "state": 0}) == ()
+    assert display_ports({}) == ()
+    device = replace(
+        entity._device,
+        mode=mode,
+        behavior="breath",
+        ports=ports,
+        etherlighting_enabled=True,
+    )
+    entity.coordinator.device = lambda _device_id: device
+    entity.coordinator.data.colors = tuple(
+        DiagnosticColor(
+            category=category,
+            key=key,
+            name=name,
+            raw_color_hex=hex_value,
+            witness_device_id="device_001",
+            read_supported=True,
+            write_supported=CapabilityState.CONFIRMED,
+            write_ready=False,
+            write_blocked=False,
+        )
+        for category, key, name, hex_value in (
+            ("network", "private_id", "Studio", "754CFF"),
+            ("speed", "2.5GbE", "2.5GbE", "E8D86D"),
+        )
+    )
+
+    assert entity.extra_state_attributes["etherlighting_display"] == {
+        "model": "USWED72",
+        "enabled": True,
+        "behavior": "breath",
+        "mode": mode,
+        "ports": [
+            {
+                "number": 1,
+                "up": True,
+                "speed": 2500,
+                "network": expected_network,
+                "color": expected_color,
+            },
+            {"number": 2, "up": False, "speed": None, "network": None, "color": None},
+        ],
     }
 
 
@@ -121,7 +210,9 @@ async def test_read_only_number_never_calls_brightness_service() -> None:
     entity.coordinator.async_request_refresh.assert_not_awaited()
 
 
-async def test_candidate_device_creates_unavailable_number_for_configured_id(hass) -> None:
+async def test_candidate_device_creates_unavailable_number_for_configured_id(
+    hass,
+) -> None:
     entry = MockConfigEntry(
         domain=DOMAIN,
         data={"device_ids": ["device_001"]},
@@ -152,7 +243,7 @@ async def test_candidate_device_creates_unavailable_number_for_configured_id(has
                     ),
                 )
             )
-        )
+        ),
     )
     added = []
     await async_setup_entry(hass, entry, lambda entities: added.extend(entities))

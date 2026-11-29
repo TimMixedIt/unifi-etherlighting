@@ -60,6 +60,8 @@ from .const import (
     WRITE_CAPABILITY_STATE,
 )
 
+from .port_display import DisplayPort, display_ports, etherlighting_enabled
+
 _LOGGER = logging.getLogger(__name__)
 
 
@@ -82,6 +84,8 @@ class DiagnosticDevice:
     mode_write_ready: bool
     write_blocked: bool
     read_contract_mismatches: tuple[str, ...] = ()
+    ports: tuple[DisplayPort, ...] = ()
+    etherlighting_enabled: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -384,6 +388,8 @@ class EtherlightingDataUpdateCoordinator(
             mode_write_ready=mode.write_ready,
             write_blocked=self._control_service.is_write_blocked(str(device["_id"])),
             read_contract_mismatches=device_read_contract_mismatches(device),
+            ports=display_ports(device),
+            etherlighting_enabled=etherlighting_enabled(device),
         )
 
     async def _async_read_colors(

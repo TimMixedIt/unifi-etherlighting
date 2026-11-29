@@ -150,6 +150,50 @@ Device write contract. They can be selected for monitoring; control and color
 writes remain unavailable until a verified UniFi UI capture confirms the new
 write shape.
 
+## Dashboard cards
+
+The integration includes two Lovelace presets, **UniFi Pro HD 24 PoE** and
+**UniFi Pro Max 24 PoE**. Each shows the model's front panel, copper and SFP+
+ports, and Etherlighting. Select a port to see its link state and, when
+reported, link speed or VLAN. On a narrow card, **Zoom ports** opens a
+scrollable detail view.
+
+1. Install a version of the integration containing the cards and restart Home
+   Assistant.
+2. Open **Settings → Dashboards → Resources** and add
+   `/unifi_etherlighting/frontend/switch-card.js` as a **JavaScript module**.
+   Enable Advanced Mode in your user profile to see **Resources**. For YAML
+   resources, add the same URL under `lovelace.resources` with `type: module`.
+3. In the dashboard editor, choose **Add card**, select the matching UniFi
+   card, and choose the switch's Etherlighting **Brightness** entity. Reload
+   the dashboard after adding the resource if the cards are missing.
+
+You can also add a card in YAML. Replace the example entity with yours and use
+`custom:unifi-etherlighting-pro-max-24` for the Pro Max 24 PoE.
+
+```yaml
+type: custom:unifi-etherlighting-pro-hd-24
+entity: number.usw_pro_hd_24_poe_etherlighting_brightness
+breathing_period: 3
+```
+
+The card uses the switch's polled link data, color mode and brightness. The
+three values below the front panel open the existing Home Assistant control
+dialogs when their entities are available and writable. Missing port or color
+data leaves the affected LEDs dark. The picker can show labelled sample
+activity before you choose an entity.
+
+The browser renders the Breathing effect locally from the switch's mode.
+The optional `breathing_period` sets the browser cycle in seconds (1–12,
+default 3). The cadence and staggered port animation are based on a Pro Max
+24 PoE recording. The Pro HD preset uses the same animation pending a
+hardware comparison. Reduced-motion preferences keep the LEDs steady at
+the current brightness. Link and color data refresh at the integration's
+polling interval.
+
+The port layouts follow the [Pro HD 24 PoE specifications](https://techspecs.ui.com/unifi/switching/usw-pro-hd-24-poe)
+and the [Pro Max 24 PoE specifications](https://techspecs.ui.com/unifi/switching/usw-pro-max-24-poe).
+
 ## Compatibility
 
 Live validation currently covers:

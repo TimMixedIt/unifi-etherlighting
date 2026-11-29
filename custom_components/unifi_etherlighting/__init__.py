@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from asyncio import Lock
 from dataclasses import dataclass
+from pathlib import Path
 
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
@@ -89,6 +91,21 @@ def _remove_stale_controls(hass: HomeAssistant, entry: ConfigEntry) -> None:
             and (entity.domain, entity.unique_id) not in expected
         ):
             registry.async_remove(entity.entity_id)
+
+
+async def async_setup(hass: HomeAssistant, config: dict) -> bool:
+    """Serve the bundled dashboard cards with the integration."""
+    if hass.http is not None:
+        await hass.http.async_register_static_paths(
+            [
+                StaticPathConfig(
+                    f"/{DOMAIN}/frontend",
+                    str(Path(__file__).parent / "frontend"),
+                    cache_headers=False,
+                ),
+            ]
+        )
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
