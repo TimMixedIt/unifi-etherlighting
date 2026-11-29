@@ -1,6 +1,7 @@
 {
   "domain": "unifi_etherlighting",
   "name": "UniFi Etherlighting",
+  "after_dependencies": ["http"],
   "codeowners": [
     "@TimMixedIt"
   ],
@@ -9,5 +10,5 @@
   "integration_type": "hub",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/TimMixedIt/unifi-etherlighting/issues",
-  "version": "0.5.13"
+  "version": "0.6.0"
 }

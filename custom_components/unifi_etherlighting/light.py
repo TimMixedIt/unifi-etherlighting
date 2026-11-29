@@ -10,7 +10,11 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import RuntimeData
 from .const import CONF_SITE
-from .entity import EtherlightingControllerEntity, async_finish_verified_write
+from .entity import (
+    EtherlightingControllerEntity,
+    async_finish_verified_write,
+    color_light_unique_id,
+)
 
 
 def _hex_to_rgb(value: str) -> tuple[int, int, int]:
@@ -86,8 +90,8 @@ class EtherlightingColorLight(EtherlightingControllerEntity, LightEntity):
         label = color.name if color is not None else key
         prefix = "VLAN color" if category == "network" else "Link speed color"
         self._attr_name = f"{prefix} {label}"
-        self._attr_unique_id = (
-            f"{runtime.controller_unique_id}_etherlighting_color_{category}_{key}"
+        self._attr_unique_id = color_light_unique_id(
+            runtime.controller_unique_id, category, key
         )
 
     @property

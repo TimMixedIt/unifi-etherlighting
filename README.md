@@ -26,6 +26,7 @@ installable through the Home Assistant Marketplace (formerly HACS). It supports:
 - Network/Speed mode as a `select` entity.
 - One native RGB color picker per VLAN/network.
 - Native RGB color pickers for FE, GbE, 2.5GbE, 5GbE and 10GbE.
+- A [Lovelace rack card](#etherlighting-rack-dashboard-card) for multiple UniFi switches.
 
 No UniFi Cloud connection, SSH access, external telemetry or raw API service is
 used.
@@ -150,6 +151,47 @@ Device write contract. They can be selected for monitoring; control and color
 writes remain unavailable until a verified UniFi UI capture confirms the new
 write shape.
 
+## Etherlighting Rack dashboard card
+
+**UniFi Etherlighting Rack** arranges one or more discovered switches in a
+single Lovelace card. The picker shows the name set in UniFi and the model.
+Enterprise series are outside the rack's current scope. You can arrange the
+switches using the drag handles or the move buttons. An unavailable switch
+keeps its place in the rack.
+
+1. Install UniFi Etherlighting 0.6.0 or newer and restart Home Assistant.
+2. Open **Settings → Dashboards → Resources** and add
+   `/unifi_etherlighting/frontend/switch-card.js` as a **JavaScript module**.
+   Enable Advanced Mode in your user profile to see **Resources**. For YAML
+   resources, put the same URL under `lovelace.resources` with `type: module`.
+3. Reload the dashboard. Select **Add card → By card** and search for
+   **UniFi Etherlighting Rack**. Select your switches, then save the card.
+   A dashboard already using this module shares the resource with the rack.
+
+The editor saves the switch order and optional background and label colors
+with the card. Use **Use theme** to restore Home Assistant's colors.
+The rack includes model-specific front panels for 15 Pro Max, Pro HD and
+Pro XG models, including Pro XG Aggregation. A switch with a layout outside
+that catalog shows a schematic view of its reported ports. On a narrow
+card, **Zoom ports** opens the detailed front. Select a port to see its
+link state and any reported speed or VLAN.
+
+Discovery uses the existing UniFi site poll. Configure a discovered device
+in the integration to enable its own brightness, color mode and Breathing
+controls. The **LED colors** section adjusts the real VLAN or speed color
+rule for the labelled UniFi site when Home Assistant can verify that
+change. Other switches on the site can use the same rule.
+
+The browser animates Breathing with a staggered three-second cycle based on
+a Pro Max 24 PoE recording. The animation on other models is an
+approximation. Reduced-motion preferences keep the lights steady. Link
+and color data follow the integration's polling interval.
+
+Saved beta single-switch cards continue to load with their existing
+configuration. The rack is the unified entry in the card picker.
+
+The front panels use the port layouts in the [Ubiquiti switching specifications](https://techspecs.ui.com/unifi/switching).
+
 ## Compatibility
 
 Live validation currently covers:
@@ -168,7 +210,7 @@ passes.
 
 Not supported:
 
-- Per-port Etherlighting or port configuration.
+- Per-port color overrides or port configuration.
 - Raw API services.
 - Changing the Etherlighting activation field.
 - UniFi Cloud login.
