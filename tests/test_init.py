@@ -27,13 +27,18 @@ from custom_components.unifi_etherlighting.api.adapters.unifi_os_etherlighting i
 
 
 async def test_dashboard_resources_are_served(hass, hass_client) -> None:
-    """Serve both bundled modules through Home Assistant's HTTP component."""
+    """Serve the bundled cards and dependencies through Home Assistant HTTP."""
     assert await async_setup_component(hass, "http", {})
     assert await async_setup(hass, {})
     client = await hass_client()
     for file, expected in (
         ("switch-card.js", "customElements.define"),
         ("faceplate.js", "function faceplate"),
+        ("rack-card.js", "customElements.define(type, EtherlightingRack)"),
+        ("rack-editor.js", 'customElements.define("unifi-etherlighting-rack-editor"'),
+        ("rack-config.js", "export function rackCatalog"),
+        ("rack-models.js", "export function rackFaceplate"),
+        ("port-view.js", "export function paintPorts"),
     ):
         response = await client.get(f"/{DOMAIN}/frontend/{file}")
         assert response.status == 200
@@ -102,7 +107,7 @@ async def test_setup_and_unload_never_write_controller(hass) -> None:
             "site": "site_001",
             "device_ids": ["device_001"],
         },
-        options={},
+        options={"diagnostic_sensors": False},
         version=2,
     )
     entry.add_to_hass(hass)
@@ -113,6 +118,24 @@ async def test_setup_and_unload_never_write_controller(hass) -> None:
     )
     device = json.loads(
         (Path(__file__).parent / "fixtures/device_read_brightness_30.json").read_text()
+    )
+    device.update(
+        name="Rack Keller",
+        state=1,
+        port_table=[
+            {"port_idx": 1, "up": True, "speed": 2500, "native_networkconf_id": "network_001"},
+            {"port_idx": 2, "up": False, "speed": 1000},
+        ],
+    )
+    extra_devices = (
+        {**device, "_id": "unselected_id", "model": "USWF003", "name": "Enterprise Büro"},
+        {**device, "_id": "offline_id", "model": "USPM24P", "name": "Rack Büro", "state": 0},
+        {**device, "_id": "enterprise_sku", "model": "USW EnterpriseXG 24"},
+        {**device, "_id": "enterprise_name", "model": "Enterprise Campus Aggregation"},
+        {**device, "_id": "enterprise_id", "model": "USWF066"},
+        {**device, "_id": "enterprise_alias", "model": "EAV24P"},
+        {**device, "_id": "enterprise_scope", "model": "ECS-48S-PoE"},
+        {**device, "_id": "regular_id", "model": "USW24P", "ether_lighting": {}},
     )
     settings = json.loads(
         (Path(__file__).parent / "fixtures/etherlighting_settings_read.json").read_text()
@@ -135,8 +158,8 @@ async def test_setup_and_unload_never_write_controller(hass) -> None:
         ),
         patch(
             "custom_components.unifi_etherlighting.api.adapters.unifi_os_device.UniFiOsDeviceAdapter.async_read_devices",
-            new=AsyncMock(return_value=(device,)),
-        ),
+            new=AsyncMock(return_value=(device, *extra_devices)),
+        ) as read_devices,
         patch(
             "custom_components.unifi_etherlighting.api.adapters.unifi_os_device.UniFiOsDeviceAdapter.async_write_device",
             new=AsyncMock(),
@@ -163,11 +186,91 @@ async def test_setup_and_unload_never_write_controller(hass) -> None:
         assert len([item for item in entries if item.domain == "select"]) == 1
         assert len([item for item in entries if item.domain == "switch"]) == 1
         assert len([item for item in entries if item.domain == "light"]) == 10
+        (rack_entity,) = [item for item in entries if item.domain == "sensor"]
+        assert rack_entity.unique_id.endswith("_etherlighting_rack")
+
+        def rack_state():
+            return hass.states.get(rack_entity.entity_id)
+
+        def catalog():
+            return rack_state().attributes["etherlighting_rack"]
+
+        assert rack_state().state == "online"
+        assert catalog()["site"] == "site_001"
+        first, unselected, offline = catalog()["switches"]
+        controls = {
+            key: next(item.entity_id for item in entries if item.domain == domain)
+            for key, domain in (("brightness", "number"), ("mode", "select"), ("breathing", "switch"))
+        }
+        assert first == {
+            "id": first["id"],
+            "name": "Rack Keller",
+            "model": "USWED72",
+            "available": True,
+            "brightness": 30,
+            "enabled": True,
+            "mode": "network",
+            "behavior": "steady",
+            "ports": [
+                {"number": 1, "up": True, "speed": 2500, "network": "Network 1", "color": "0544FF"},
+                {"number": 2, "up": False, "speed": None, "network": None, "color": None},
+            ],
+            "controls": controls,
+        }
+        assert len(first["id"]) == 32
+        assert unselected["name"] == "Enterprise Büro"
+        assert unselected["available"] is True
+        assert unselected["controls"] == {}
+        assert offline["name"] == "Rack Büro"
+        assert offline["available"] is False
+        assert offline["ports"] == []
+        assert offline["controls"] == {}
+        assert len({first["id"], unselected["id"], offline["id"]}) == 3
+        assert {color["category"] for color in catalog()["colors"]} == {"network", "speed"}
+        assert {color["entity"] for color in catalog()["colors"]} == {
+            item.entity_id for item in entries if item.domain == "light"
+        }
+        serialized = json.dumps(catalog())
+        for private_value in ("controller.invalid", "device_001", "unselected_id", "network_001", "config_network", "secret"):
+            assert private_value not in serialized
+        diagnostics = await async_get_config_entry_diagnostics(hass, entry)
+        assert "etherlighting_rack" not in diagnostics
+        assert "Rack Keller" not in json.dumps(diagnostics)
+
+        registry.async_update_entity(
+            controls["brightness"], new_entity_id="number.renamed_brightness"
+        )
+        registry.async_update_entity(
+            controls["breathing"], disabled_by=er.RegistryEntryDisabler.USER
+        )
+        await hass.async_block_till_done()
+        assert catalog()["switches"][0]["controls"] == {
+            "brightness": "number.renamed_brightness", "mode": controls["mode"]
+        }
+        color_to_remove = catalog()["colors"][0]["entity"]
+        registry.async_remove(color_to_remove)
+        await hass.async_block_till_done()
+        assert color_to_remove not in [color["entity"] for color in catalog()["colors"]]
+
         runtime = entry.runtime_data
         assert (
             runtime.control_service._write_lock
             is runtime.color_service._write_lock
         )
+        read_devices.side_effect = UniFiTransportError(
+            "synthetic controller outage", request_may_have_been_sent=False
+        )
+        await runtime.coordinator.async_refresh()
+        assert rack_state().state == "offline"
+        assert not any(switch["available"] for switch in catalog()["switches"])
+
+        device["name"] = "Neuer Name"
+        read_devices.side_effect = None
+        await runtime.coordinator.async_refresh()
+        assert rack_state().state == "online"
+        assert catalog()["switches"][0]["name"] == "Neuer Name"
+        assert catalog()["switches"][0]["id"] == first["id"]
+        assert read_devices.await_count == 3
         assert await hass.config_entries.async_unload(entry.entry_id)
         assert write.await_count == 0
         assert color_write.await_count == 0
@@ -317,6 +420,12 @@ async def test_optional_color_metadata_failure_keeps_switch_controls_available(
             if item.domain == "number"
         )
         assert hass.states.get(number_entry.entity_id).state == "30"
+        rack_entry = next(
+            item
+            for item in er.async_entries_for_config_entry(registry, entry.entry_id)
+            if item.unique_id.endswith("_etherlighting_rack")
+        )
+        assert not hass.states.get(rack_entry.entity_id).attributes["etherlighting_rack"]["colors"]
         assert entry.runtime_data.coordinator.last_update_success
         assert entry.runtime_data.coordinator.data.color_metadata_status == "unavailable"
         assert len(
@@ -340,6 +449,7 @@ async def test_optional_color_metadata_failure_keeps_switch_controls_available(
 
         assert entry.runtime_data.coordinator.last_update_success
         assert entry.runtime_data.coordinator.data.color_metadata_status == "ready"
+        assert len(hass.states.get(rack_entry.entity_id).attributes["etherlighting_rack"]["colors"]) == 10
         assert hass.states.get(number_entry.entity_id).state == "30"
         assert len(
             [

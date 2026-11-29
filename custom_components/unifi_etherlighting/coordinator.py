@@ -1,11 +1,13 @@
-"""Read-only coordinator for controller version and selected Etherlighting Devices."""
+"""Read-only coordinator for controller, rack, and Etherlighting control state."""
 
 from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from hashlib import sha256
 import logging
+import re
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
@@ -41,6 +43,8 @@ from .compatibility import (
     BEHAVIOR_VALUES,
     COMPATIBILITY_PROFILE,
     MODE_VALUES,
+    brightness_read_contract_is_supported,
+    device_identity_contract_is_supported,
     device_read_contract_mismatches,
     network_version_is_supported,
     runtime_contract_is_supported,
@@ -63,6 +67,63 @@ from .const import (
 from .port_display import DisplayPort, display_ports, etherlighting_enabled
 
 _LOGGER = logging.getLogger(__name__)
+
+_ENTERPRISE_PRODUCT = re.compile(
+    r"^(?:UNIFI[ -]+)?(?:(?:USW|SWITCH)[ -]+)?ENTERPRISE(?:XG)?(?:[ -]|$)"
+)
+_ENTERPRISE_SKU = re.compile(r"^(?:EAS|ECS|EAV)-")
+# Ubiquiti's device fingerprint catalog lists both alias and system ID
+# representations for these legacy, Campus, and Audio/Video products.
+_ENTERPRISE_MODELS = frozenset(
+    {
+        "US624P",
+        "US648P",
+        "US68P",
+        "USXG24",
+        "EAS24P",
+        "EAS48P",
+        "EAS24S",
+        "EAS24SP",
+        "EAS48S",
+        "EAS48SP",
+        "ECS24P",
+        "ECS48P",
+        "ECS24S",
+        "ECS24SP",
+        "ECS48S",
+        "ECS48SP",
+        "ECSAGG",
+        "ECSCORE",
+        "EAVAGG",
+        "EAV24P",
+        "USWF001",
+        "USWF002",
+        "USWF004",
+        "USWF005",
+        "USWF006",
+        "USWF007",
+        "USWF066",
+        "USWF067",
+        "USWF069",
+        "USWF07D",
+    }
+)
+
+
+@dataclass(frozen=True, slots=True)
+class RackSwitch:
+    """Allowlisted display data from the site's already-polled switch inventory."""
+
+    identifier: str
+    opaque_id: str
+    model: str
+    name: str
+    online: bool
+    brightness: int | None
+    mode: str | None
+    behavior: str | None
+    enabled: bool
+    ports: tuple[DisplayPort, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -129,6 +190,7 @@ class EtherlightingCoordinatorData:
     read_contract_mismatch_fields: tuple[str, ...] = ()
     color_metadata_status: str = "not_applicable"
     color_metadata_error: str | None = None
+    rack_switches: tuple[RackSwitch, ...] = ()
 
 
 def _safe_refresh_error_category(error: UniFiEtherlightingError) -> str:
@@ -162,6 +224,49 @@ def _device_choice(
         return None
     value = ether_lighting.get(field)
     return value if isinstance(value, str) and value in allowed else None
+
+
+def _rack_switch(
+    device: dict[str, Any], entry_id: str, site: str
+) -> RackSwitch | None:
+    if not device_identity_contract_is_supported(device):
+        return None
+    model = device["model"].strip()
+    product = model.upper()
+    if (
+        not model
+        or len(model) > 128
+        or _ENTERPRISE_PRODUCT.match(product)
+        or _ENTERPRISE_SKU.match(product)
+        or product in _ENTERPRISE_MODELS
+    ):
+        return None
+    brightness = (
+        _device_brightness(device)
+        if brightness_read_contract_is_supported(device)
+        else None
+    )
+    behavior = _device_choice(device, "behavior", BEHAVIOR_VALUES)
+    mode = _device_choice(device, "mode", MODE_VALUES)
+    if brightness is None and behavior is None and mode is None:
+        return None
+    identifier = device["_id"]
+    name = device.get("name")
+    name = name.strip()[:128] if isinstance(name, str) else ""
+    opaque_id = sha256(f"{entry_id}\0{site}\0{identifier}".encode()).hexdigest()[:32]
+    state = device.get("state")
+    return RackSwitch(
+        identifier=identifier,
+        opaque_id=opaque_id,
+        model=model,
+        name=name if name and name != identifier else model,
+        online=type(state) is int and state == 1,
+        brightness=brightness,
+        mode=mode,
+        behavior=behavior,
+        enabled=etherlighting_enabled(device),
+        ports=display_ports(device),
+    )
 
 
 def _runtime_read_contract_reason(
@@ -314,6 +419,12 @@ class EtherlightingDataUpdateCoordinator(
                 for label in device.read_contract_mismatches
             )
         )
+        rack_switches = {}
+        if network_version_is_supported(network_version):
+            for device in all_devices:
+                switch = _rack_switch(device, self._entry.entry_id, site)
+                if switch is not None:
+                    rack_switches.setdefault(switch.identifier, switch)
         return EtherlightingCoordinatorData(
             controller_status=_controller_status(
                 read_contract_compatible_device_count, runtime_read_contract_reason
@@ -361,6 +472,7 @@ class EtherlightingDataUpdateCoordinator(
             read_contract_mismatch_fields=read_contract_mismatch_fields,
             color_metadata_status=color_metadata_status,
             color_metadata_error=color_metadata_error,
+            rack_switches=tuple(rack_switches.values()),
         )
 
     def _diagnostic_device(

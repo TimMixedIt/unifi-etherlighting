@@ -1,10 +1,11 @@
 import {faceplate, faceplateStyles, models} from "./faceplate.js";
+import {describePort, moreInfo, paintPorts} from "./port-view.js";
+import "./rack-card.js";
 
 const integration = "unifi_etherlighting";
 const types = {hd: "unifi-etherlighting-pro-hd-24", max: "unifi-etherlighting-pro-max-24"};
 const knownHdModels = new Set(["USWED72", "USW-PRO-HD-24-POE"]);
 const knownMaxModels = new Set(["USW-PRO-MAX-24-POE", "USPM24P"]);
-const hexColor = /^[0-9a-f]{6}$/i;
 const labels = {
   en: {
     name: "Name (optional)", entity: "Etherlighting brightness entity", demo: "Preview",
@@ -154,9 +155,7 @@ class EtherlightingSwitchCard extends HTMLElement {
     });
     for (const control of this.controls) {
       control.addEventListener("click", () => {
-        this.dispatchEvent(new CustomEvent("hass-more-info", {
-          detail: {entityId: control.dataset.entity}, bubbles: true, composed: true,
-        }));
+        moreInfo(this, control.dataset.entity);
       });
     }
   }
@@ -233,19 +232,9 @@ class EtherlightingSwitchCard extends HTMLElement {
     const enabled = demo || display?.enabled === true;
     const portData = demo ? this.demoData : online && Array.isArray(display?.ports) ? display.ports : [];
     this.ports = new Map(portData.map((port) => [port.number, port]));
-    this.rack.toggleAttribute("data-breathing", (online || demo) && enabled && brightness > 0 && behavior === "breath");
-    const intensity = Math.pow(brightness / 100, .7);
-    let linked = 0;
-    let known = 0;
-    for (const jack of this.jacks) {
-      const port = this.ports.get(Number(jack.dataset.port));
-      if (typeof port?.up === "boolean") known += 1;
-      if (port?.up === true) linked += 1;
-      const lit = enabled && brightness > 0 && port?.up === true && hexColor.test(port.color || "") && port.color !== "000000";
-      jack.toggleAttribute("data-lit", lit);
-      jack.style.setProperty("--color", lit ? `#${port.color}` : "white");
-      jack.style.setProperty("--intensity", lit ? intensity : 0);
-    }
+    const {linked, known} = paintPorts(
+      this.rack, this.jacks, this.ports, brightness, (online || demo) && enabled, behavior
+    );
 
     const root = this.shadowRoot;
     const title = this.config.name || device?.name_by_user || device?.name || model.name;
@@ -310,12 +299,7 @@ class EtherlightingSwitchCard extends HTMLElement {
   }
 
   portLabel(number) {
-    const port = this.ports.get(number);
-    const name = `${this.text.port} ${number}`;
-    if (port?.up === false) return `${name} · ${this.text.down}`;
-    if (port?.up !== true) return `${name} · ${this.text.unknown}`;
-    const speed = port.speed >= 1000 ? `${port.speed / 1000} Gb/s` : port.speed ? `${port.speed} Mb/s` : null;
-    return [name, this.text.up, speed, port.network, port.color ? null : this.text.noColor].filter(Boolean).join(" · ");
+    return describePort(this.ports.get(number), number, this.text);
   }
 
   updateSelection() {
@@ -331,17 +315,10 @@ class EtherlightingSwitchCard extends HTMLElement {
   }
 }
 
-window.customCards ||= [];
+// Keep saved dashboards using the beta's two original card types working.
 for (const [model, type] of Object.entries(types)) {
   if (customElements.get(type)) continue;
   customElements.define(type, class extends EtherlightingSwitchCard {
     static model = model;
-  });
-  window.customCards.push({
-    type,
-    name: `UniFi ${models[model].name}`,
-    description: "Switch front with live Etherlighting and port status",
-    preview: true,
-    documentationURL: "https://github.com/TimMixedIt/unifi-etherlighting#dashboard-cards",
   });
 }

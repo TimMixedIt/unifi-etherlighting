@@ -24,7 +24,7 @@ from .entity import (
     async_finish_verified_write,
     configured_device_ids,
 )
-from .port_display import SPEED_LABELS
+from .port_display import display_port_attributes
 
 
 async def async_setup_entry(
@@ -78,38 +78,16 @@ class EtherlightingBrightnessNumber(EtherlightingDeviceControl, NumberEntity):
         }
         if device is not None:
             mode = device.mode if device.mode_read_supported else None
-            colors = (
-                {
-                    color.key: color
-                    for color in self.coordinator.data.colors
-                    if color.category == mode
-                }
-                if device.ports
-                else {}
-            )
-            ports = []
-            for port in device.ports:
-                key = (
-                    port.network_key
-                    if mode == "network"
-                    else SPEED_LABELS.get(port.speed)
-                )
-                color = colors.get(key)
-                ports.append(
-                    {
-                        "number": port.number,
-                        "up": port.up,
-                        "speed": port.speed,
-                        "network": color.name if color and mode == "network" else None,
-                        "color": color.raw_color_hex if color else None,
-                    }
-                )
             attributes["etherlighting_display"] = {
                 "model": device.model,
                 "enabled": device.etherlighting_enabled,
                 "behavior": device.behavior if device.behavior_read_supported else None,
                 "mode": mode,
-                "ports": ports,
+                "ports": display_port_attributes(
+                    device.ports,
+                    mode,
+                    self.coordinator.data.colors if device.ports else (),
+                ),
             }
         return attributes
 

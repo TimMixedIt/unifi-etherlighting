@@ -41,6 +41,18 @@ def configured_device_ids(entry: ConfigEntry) -> list[str]:
     )
 
 
+def device_control_unique_id(
+    controller_unique_id: str, device_id: str, suffix: str
+) -> str:
+    """Return the registered identity of a selected switch control."""
+    return f"{controller_unique_id}_{device_id}{suffix}"
+
+
+def color_light_unique_id(controller_unique_id: str, category: str, key: str) -> str:
+    """Return the registered identity of a site color light."""
+    return f"{controller_unique_id}_etherlighting_color_{category}_{key}"
+
+
 def controller_device_info(controller_unique_id: str) -> DeviceInfo:
     """Return the controller device that holds entry-level entities."""
     return DeviceInfo(
@@ -111,8 +123,8 @@ class EtherlightingDeviceControl(
         self._runtime = runtime
         self._entry = entry
         self._device_id = device_id
-        self._attr_unique_id = (
-            f"{runtime.controller_unique_id}_{device_id}{self._unique_id_suffix}"
+        self._attr_unique_id = device_control_unique_id(
+            runtime.controller_unique_id, device_id, self._unique_id_suffix
         )
 
     @property

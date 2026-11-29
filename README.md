@@ -150,49 +150,47 @@ Device write contract. They can be selected for monitoring; control and color
 writes remain unavailable until a verified UniFi UI capture confirms the new
 write shape.
 
-## Dashboard cards
+## Etherlighting Rack dashboard card
 
-The integration includes two Lovelace presets, **UniFi Pro HD 24 PoE** and
-**UniFi Pro Max 24 PoE**. Each shows the model's front panel, copper and SFP+
-ports, and Etherlighting. Select a port to see its link state and, when
-reported, link speed or VLAN. On a narrow card, **Zoom ports** opens a
-scrollable detail view.
+**UniFi Etherlighting Rack** arranges one or more discovered switches in a
+single Lovelace card. The picker shows the name set in UniFi and the model.
+Enterprise series are outside the rack's current scope. You can arrange the
+switches using the drag handles or the move buttons. An unavailable switch
+keeps its place in the rack.
 
-1. Install a version of the integration containing the cards and restart Home
-   Assistant.
+1. Install a version of the integration containing the rack and restart
+   Home Assistant.
 2. Open **Settings → Dashboards → Resources** and add
    `/unifi_etherlighting/frontend/switch-card.js` as a **JavaScript module**.
    Enable Advanced Mode in your user profile to see **Resources**. For YAML
-   resources, add the same URL under `lovelace.resources` with `type: module`.
-3. In the dashboard editor, choose **Add card**, select the matching UniFi
-   card, and choose the switch's Etherlighting **Brightness** entity. Reload
-   the dashboard after adding the resource if the cards are missing.
+   resources, put the same URL under `lovelace.resources` with `type: module`.
+3. Reload the dashboard. Select **Add card → By card** and search for
+   **UniFi Etherlighting Rack**. Select your switches, then save the card.
+   A dashboard already using this module shares the resource with the rack.
 
-You can also add a card in YAML. Replace the example entity with yours and use
-`custom:unifi-etherlighting-pro-max-24` for the Pro Max 24 PoE.
+The editor saves the switch order and optional background and label colors
+with the card. Use **Use theme** to restore Home Assistant's colors.
+The rack includes model-specific front panels for 15 Pro Max, Pro HD and
+Pro XG models, including Pro XG Aggregation. A switch with a layout outside
+that catalog shows a schematic view of its reported ports. On a narrow
+card, **Zoom ports** opens the detailed front. Select a port to see its
+link state and any reported speed or VLAN.
 
-```yaml
-type: custom:unifi-etherlighting-pro-hd-24
-entity: number.usw_pro_hd_24_poe_etherlighting_brightness
-breathing_period: 3
-```
+Discovery uses the existing UniFi site poll. Configure a discovered device
+in the integration to enable its own brightness, color mode and Breathing
+controls. The **LED colors** section adjusts the real VLAN or speed color
+rule for the labelled UniFi site when Home Assistant can verify that
+change. Other switches on the site can use the same rule.
 
-The card uses the switch's polled link data, color mode and brightness. The
-three values below the front panel open the existing Home Assistant control
-dialogs when their entities are available and writable. Missing port or color
-data leaves the affected LEDs dark. The picker can show labelled sample
-activity before you choose an entity.
+The browser animates Breathing with a staggered three-second cycle based on
+a Pro Max 24 PoE recording. The animation on other models is an
+approximation. Reduced-motion preferences keep the lights steady. Link
+and color data follow the integration's polling interval.
 
-The browser renders the Breathing effect locally from the switch's mode.
-The optional `breathing_period` sets the browser cycle in seconds (1–12,
-default 3). The cadence and staggered port animation are based on a Pro Max
-24 PoE recording. The Pro HD preset uses the same animation pending a
-hardware comparison. Reduced-motion preferences keep the LEDs steady at
-the current brightness. Link and color data refresh at the integration's
-polling interval.
+Saved beta single-switch cards continue to load with their existing
+configuration. The rack is the unified entry in the card picker.
 
-The port layouts follow the [Pro HD 24 PoE specifications](https://techspecs.ui.com/unifi/switching/usw-pro-hd-24-poe)
-and the [Pro Max 24 PoE specifications](https://techspecs.ui.com/unifi/switching/usw-pro-max-24-poe).
+The front panels use the port layouts in the [Ubiquiti switching specifications](https://techspecs.ui.com/unifi/switching).
 
 ## Compatibility
 

@@ -1,8 +1,14 @@
 """Bounded, read-only port data for the Etherlighting dashboard."""
 
+from __future__ import annotations
+
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from .compatibility import ETHER_LIGHTING_DEFAULT_LED_MODE
+
+if TYPE_CHECKING:
+    from .coordinator import DiagnosticColor
 
 SPEED_LABELS = {
     10: "10M",
@@ -68,3 +74,26 @@ def etherlighting_enabled(device: dict) -> bool:
         and settings.get("led_mode", ETHER_LIGHTING_DEFAULT_LED_MODE)
         == ETHER_LIGHTING_DEFAULT_LED_MODE
     )
+
+
+def display_port_attributes(
+    ports: tuple[DisplayPort, ...],
+    mode: str | None,
+    colors: tuple[DiagnosticColor, ...],
+) -> list[dict[str, object]]:
+    """Resolve display labels and colors without exposing network identifiers."""
+    colors_by_key = {color.key: color for color in colors if color.category == mode}
+    attributes = []
+    for port in ports:
+        key = port.network_key if mode == "network" else SPEED_LABELS.get(port.speed)
+        color = colors_by_key.get(key)
+        attributes.append(
+            {
+                "number": port.number,
+                "up": port.up,
+                "speed": port.speed,
+                "network": color.name if color and mode == "network" else None,
+                "color": color.raw_color_hex if color else None,
+            }
+        )
+    return attributes
