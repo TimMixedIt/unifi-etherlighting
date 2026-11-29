@@ -17,10 +17,31 @@ The Network version is parsed, not compared as an opaque string. Patch, minor an
 Device contract pass. Model and firmware values are reported for diagnostics,
 but are not used as brittle equality gates.
 
-UniFi Network 11.1.58 initializes an omitted `ether_lighting.led_mode` to
-`etherlighting` and includes that value in its Device write. The integration
-uses the same default on writes when the field is absent. An explicit
-`led_mode` other than `etherlighting` still blocks writes.
+### Omitted Etherlighting LED mode
+
+In the UniFi Network 11.1.58 frontend (asset build `11.1.58.0`), the
+Etherlighting form initializer (`411430`, search for `mapPropsToValues`)
+falls back to `QV.ETHERLIGHTING` when the input lacks `led_mode`.
+Module `669849` (export `E`, search for `etherlightingDeviceData`) includes
+the form's `led_mode` in the serialized Device block.
+[Form and serializer bundle][unifi-etherlighting-form]
+
+The constant is defined as `etherlighting` in module `897465`.
+[Enum bundle][unifi-etherlighting-enum] The switch settings submit handler
+in module `15185` passes the serialized block as `ether_lighting` to the
+Device update. [Submit-handler bundle][unifi-etherlighting-submit]
+
+The integration applies this default only when the field is absent. An
+explicit `led_mode` other than `etherlighting` still blocks writes. The
+first write can persist the default on the controller. The omitted-field
+case is covered by synthetic tests and source inspection. A controller
+request/response capture starting with the field absent is pending.
+
+[unifi-etherlighting-form]: https://net-fe-static-assets.network-controller.svc.ui.com/release/11.1.58.0/unifi/react/js/16971.daf0be760aa5c1e22138.js
+[unifi-etherlighting-enum]: https://net-fe-static-assets.network-controller.svc.ui.com/release/11.1.58.0/unifi/react/js/swai.3adae5f3837f0f49f228.js
+[unifi-etherlighting-submit]: https://net-fe-static-assets.network-controller.svc.ui.com/release/11.1.58.0/unifi/react/js/15185.3fdc3d5843f82b57618b.js
+
+### Device companion fields
 
 Complete network and LCD companion groups follow the established
 presence-based contract: every original field must be present, and the values
@@ -53,6 +74,7 @@ validation on those reporters' switches.
 |---:|---|---|---|---|
 | 10.5.62 | `usw` | USWED72 | 7.4.1.16850 | reversible controls and colors |
 | 10.5.66 | `usw` | USWED72 | 7.4.1.16850 | reversible post-update validation |
+| 11.1.58 | `usw` | USWED72 | 7.6.11.17272 | reversible controls and VLAN color on `0.5.13-beta.1`, with `led_mode` already present |
 
 ## Reading the setup error
 
