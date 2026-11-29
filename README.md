@@ -26,6 +26,7 @@ installable through the Home Assistant Marketplace (formerly HACS). It supports:
 - Network/Speed mode as a `select` entity.
 - One native RGB color picker per VLAN/network.
 - Native RGB color pickers for FE, GbE, 2.5GbE, 5GbE and 10GbE.
+- A [Lovelace rack card](#etherlighting-rack-dashboard-card) for multiple UniFi switches.
 
 No UniFi Cloud connection, SSH access, external telemetry or raw API service is
 used.
@@ -158,8 +159,7 @@ Enterprise series are outside the rack's current scope. You can arrange the
 switches using the drag handles or the move buttons. An unavailable switch
 keeps its place in the rack.
 
-1. Install a version of the integration containing the rack and restart
-   Home Assistant.
+1. Install UniFi Etherlighting 0.6.0 or newer and restart Home Assistant.
 2. Open **Settings → Dashboards → Resources** and add
    `/unifi_etherlighting/frontend/switch-card.js` as a **JavaScript module**.
    Enable Advanced Mode in your user profile to see **Resources**. For YAML
@@ -210,7 +210,7 @@ passes.
 
 Not supported:
 
-- Per-port Etherlighting or port configuration.
+- Per-port color overrides or port configuration.
 - Raw API services.
 - Changing the Etherlighting activation field.
 - UniFi Cloud login.
