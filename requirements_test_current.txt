@@ -1,5 +1,5 @@
 homeassistant==2026.8.2
-habluetooth==6.26.5
+habluetooth==10.0.1
 pytest>=8.0
 pytest-homeassistant-custom-component>=0.13.109
 ruff>=0.17.3
